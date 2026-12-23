@@ -1,5 +1,6 @@
 import {tower} from './rules.js'
 import {arcade} from './scores.js'
+import * as sound from './sound.js'
 const board=arcade('skyline'),$=id=>document.getElementById(id),canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),button=$('play')
 g.scale(2,2)
 let best=0
@@ -70,6 +71,7 @@ function finish(rank=true){
  if(rank)board.end(sim.level,moves);else board.show()
 }
 async function tap(){
+ sound.wake()
  if(mode==='loading')return
  if(mode!=='play'){
   mode='loading';button.disabled=true;button.textContent='Starting…'
@@ -81,12 +83,14 @@ async function tap(){
  if(!sim.drop(t))return
  moves.push(t)
  if(sim.level>floors.length-1){
-  if(sim.exact)flash=performance.now()+450
-  else{fragment={x:x<prev?x:prev+w,y:396+pan-floors.length*23,w:w-sim.width,dir:Math.sign(x-prev),when:performance.now()};flash=0}
+  if(sim.exact){flash=performance.now()+450;sound.perfect(sim.perfect)}
+  else{sound.slice();fragment={x:x<prev?x:prev+w,y:396+pan-floors.length*23,w:w-sim.width,dir:Math.sign(x-prev),when:performance.now()};flash=0}
   floors.push([sim.left,sim.width]);$('score').textContent=heightLabel()
  }
- if(sim.over)finish()
+ if(sim.over){if(sim.level<250)sound.miss();finish()}
 }
 canvas.onclick=button.onclick=tap
-window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target!==document.querySelector('header a')&&!e.composedPath().some(n=>n.tagName==='DIALOG')){e.preventDefault();tap()}})
+const label=()=>{$('sound').textContent=sound.isMuted()?'Sound off':'Sound on'}
+label();$('sound').onclick=e=>{sound.mute(!sound.isMuted());label();e.currentTarget.blur()}
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!e.target.closest?.('header')&&!e.composedPath().some(n=>n.tagName==='DIALOG')){e.preventDefault();tap()}})
 draw()
