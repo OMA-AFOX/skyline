@@ -1,4 +1,5 @@
 import {tower} from './rules.js'
+import {pausing} from './pause.js'
 import {arcade} from './scores.js'
 import * as sound from './sound.js'
 const board=arcade('skyline'),$=id=>document.getElementById(id),canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),button=$('play')
@@ -7,7 +8,9 @@ let best=0
 try{best=Number(localStorage.skylineBest)||0}catch{}
 $('best').textContent='Best '+best
 let sim=tower(123),mode='intro',epoch=performance.now(),moves=[],floors=[],fragment,pan=0,flash=0
-function clock(){return Math.floor((performance.now()-epoch)*.06)}
+let stopped=0
+const now=()=>stopped||performance.now() // the time, which stands still while the game is paused
+function clock(){return Math.floor((now()-epoch)*.06)}
 function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
 function circle(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
 function poly(a,col){g.fillStyle=col;g.beginPath();a.forEach(([x,y])=>g.lineTo(x,y));g.closePath();g.fill()}
@@ -39,6 +42,7 @@ function sunset(){
 }
 sunset()
 function draw(){
+ requestAnimationFrame(draw)
  const tick=clock()
  g.drawImage(sky,0,0,480,420)
  const demo=mode==='intro'
@@ -53,14 +57,13 @@ function draw(){
   if(!demo){rect(sim.left,y-23,sim.width,1,'#fff9')}
  }
  if(fragment){
-  const age=(performance.now()-fragment.when)/1000
+  const age=(now()-fragment.when)/1000
   if(age>.8)fragment=null
   else{g.save();g.translate(fragment.x,fragment.y+640*age*age);g.rotate(age*fragment.dir*1.9);floor(0,0,fragment.w,stack.length);g.restore()}
  }
- if(performance.now()<flash){g.fillStyle='#fff';g.font='bold 17px system-ui';g.textAlign='center';g.fillText('Perfect × '+sim.perfect,240,77)}
+ if(now()<flash){g.fillStyle='#fff';g.font='bold 17px system-ui';g.textAlign='center';g.fillText('Perfect × '+sim.perfect,240,77)}
  if(mode==='end'){rect(0,0,480,420,'#15133288');g.fillStyle='#fff';g.font='bold 35px system-ui';g.textAlign='center';g.fillText(sim.level===250?'Sky reached!':heightLabel(),240,196);g.font='16px system-ui';g.fillText('Tap to build again',240,228)}
  if(mode==='play'&&tick>90000)finish(false)
- requestAnimationFrame(draw)
 }
 function heightLabel(){return sim.level+(sim.level===1?' floor':' floors')}
 function finish(rank=true){
@@ -72,7 +75,7 @@ function finish(rank=true){
 }
 async function tap(){
  sound.wake()
- if(mode==='loading')return
+ if(mode==='loading'||pause.on)return
  if(mode!=='play'){
   mode='loading';button.disabled=true;button.textContent='Starting…'
   sim=tower(await board.begin());moves=[];floors=[[140,200]];pan=flash=0;fragment=null;epoch=performance.now()
@@ -89,6 +92,10 @@ async function tap(){
  }
  if(sim.over){if(sim.level<250)sound.miss();finish()}
 }
+const pause=pausing({can:()=>mode==='play',go:'play',change:on=>{
+ if(on)stopped=performance.now()
+ else{const gone=performance.now()-stopped;stopped=0;epoch+=gone;if(flash)flash+=gone;if(fragment)fragment.when+=gone}
+}})
 canvas.onclick=button.onclick=tap
 const label=()=>{$('sound').textContent=sound.isMuted()?'Sound off':'Sound on'}
 label();$('sound').onclick=e=>{sound.mute(!sound.isMuted());label();e.currentTarget.blur()}
